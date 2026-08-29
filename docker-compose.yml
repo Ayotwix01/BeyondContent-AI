@@ -19,5 +19,14 @@ services:
     command: celery -A config.celery.app worker -l info
     env_file: .env
     depends_on: [api, redis]
+  beat:
+    build: ./backend
+    command: celery -A config.celery.app beat -l info
+    env_file: .env
+    depends_on: [api, redis]
+  frontend:
+    build: ./frontend
+    ports: ["80:80"]
+    depends_on: [api]
 volumes:
   postgres_data:

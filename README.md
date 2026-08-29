@@ -56,7 +56,7 @@ python manage.py test
 
 ## Phase 2 scheduling and publishing
 
-Phase 2 adds `SocialAccount`, `Schedule`, and `Notification` models plus token-authenticated account, schedule, retry, cancel, and notification endpoints. Run a worker with `celery -A config.celery.app worker -l info` and use Redis from `REDIS_URL`. The publishing task refuses non-approved content, disconnected accounts, cancelled schedules, and duplicate publication attempts.
+Phase 2 adds `SocialAccount`, `Schedule`, and `Notification` models plus token-authenticated account, schedule, retry, cancel, and notification endpoints. Run a worker with `celery -A config.celery.app worker -l info` and beat with `celery -A config.celery.app beat -l info`; use Redis from `REDIS_URL`. The publishing task refuses non-approved content, disconnected accounts, cancelled schedules, and duplicate publication attempts.
 
 Provider adapters exist for LinkedIn, X, YouTube, and TikTok. LinkedIn and X text publishing paths are implemented behind the provider boundary; YouTube upload and TikTok direct publishing remain capability-gated until the relevant OAuth application is approved and credentials are configured. OAuth code exchange/account callbacks are intentionally not faked. No real social credentials are included or required by tests.
 
