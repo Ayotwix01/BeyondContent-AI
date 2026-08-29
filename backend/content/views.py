@@ -1,5 +1,6 @@
 import os
 from django.core import signing
+from django.http import HttpResponseRedirect
 from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
@@ -64,6 +65,19 @@ class SocialAccountViewSet(OwnedViewSet):
         if missing: return Response({"detail": f"{platform.title()} connection is not configured yet.", "missing_variables": missing}, status=503)
         state = signing.dumps({"user_id": request.user.id, "platform": platform}, salt="beyondcontent-oauth")
         return Response({"authorization_url": get_provider(platform).authorization_url(state)})
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def linkedin_callback(request):
+    try: state = signing.loads(request.query_params.get("state", ""), salt="beyondcontent-oauth", max_age=600)
+    except signing.BadSignature: return Response({"detail": "The LinkedIn authorization state is invalid or expired."}, status=400)
+    if state.get("platform") != "linkedin" or not request.query_params.get("code"): return Response({"detail": "LinkedIn authorization was incomplete."}, status=400)
+    try:
+        provider = get_provider("linkedin"); token_data = provider.exchange_code(request.query_params["code"]); info = provider.account_info(token_data["access_token"])
+    except Exception as exc: return Response({"detail": str(exc)}, status=502)
+    account, _ = SocialAccount.objects.update_or_create(user_id=state["user_id"], platform="linkedin", platform_user_id=str(info["id"]), defaults={"platform_username": info.get("username", ""), "is_active": True, "scopes": ["openid", "profile", "email", "w_member_social"]})
+    account.set_tokens(token_data["access_token"], token_data.get("refresh_token", "")); account.save(update_fields=["access_token", "refresh_token", "platform_username", "scopes", "is_active", "updated_at"])
+    return HttpResponseRedirect(f"{os.getenv('FRONTEND_URL', 'http://localhost:5173')}?connected=linkedin")
 
 class ScheduleViewSet(OwnedViewSet):
     serializer_class = ScheduleSerializer
