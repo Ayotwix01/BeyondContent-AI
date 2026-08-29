@@ -65,3 +65,7 @@ The dashboard now shows connected-account state, upcoming schedules, and an appr
 ## Later-phase foundations
 
 `backend/video/` contains replaceable voice, visual-plan, caption, renderer, storage, and pipeline interfaces. Analytics snapshots, GitHub content ideas, an activity significance filter, and an authenticity quality reviewer are available as backend foundations; real GitHub OAuth, platform analytics ingestion, FFmpeg execution, and external voice/video providers still require configuration and provider credentials.
+
+## Production configuration
+
+Set `DJANGO_ENVIRONMENT=production`, a strong `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, explicit `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS`. Use `DB_ENGINE=postgresql` with managed PostgreSQL credentials and a production `REDIS_URL`. Build the frontend with `VITE_API_URL` pointing at the public API, or use the included Nginx proxy in `frontend/Dockerfile`. Run `python manage.py collectstatic --noinput`, the API, Celery worker, and Celery Beat. No production provider or credentials are configured in this repository.
