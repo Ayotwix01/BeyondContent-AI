@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { CalendarDays, Check, Link2, Plus, Sparkles, X } from 'lucide-react';
 import './index.css';
 
-const api = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000/api' : '/api');
+const api = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000/api' : 'https://api-production-590c.up.railway.app/api');
 type Activity={id:number;title:string;learned:string;built:string;discoveries:string;created_at:string};
 type Item={id:number;platform:string;body:Record<string,string|string[]>;status:string;activity:number};
 type Account={id:number;platform:string;platform_username:string;is_active:boolean;connected_at:string};
