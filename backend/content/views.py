@@ -1,3 +1,5 @@
+import os
+from django.core import signing
 from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
@@ -8,6 +10,14 @@ from .permissions import IsOwner
 from .serializers import ActivitySerializer, AnalyticsSerializer, ContentSerializer, GitHubIdeaSerializer, NotificationSerializer, ProfileSerializer, RegisterSerializer, ScheduleSerializer, SocialAccountSerializer
 from rest_framework.authtoken.models import Token
 from ai.service import ContentGenerationService
+from publishing.registry import get_provider
+
+OAUTH_VARIABLES = {
+    "linkedin": ("LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "LINKEDIN_REDIRECT_URI"),
+    "twitter": ("X_CLIENT_ID", "X_CLIENT_SECRET", "X_REDIRECT_URI"),
+    "youtube": ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI"),
+    "tiktok": ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REDIRECT_URI"),
+}
 
 class ProfileViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
@@ -48,6 +58,12 @@ class ContentViewSet(OwnedViewSet):
 class SocialAccountViewSet(OwnedViewSet):
     serializer_class = SocialAccountSerializer
     def get_queryset(self): return SocialAccount.objects.filter(user=self.request.user).order_by("platform")
+    @action(detail=False, methods=["get"], url_path=r"connect/(?P<platform>linkedin|twitter|youtube|tiktok)")
+    def connect(self, request, platform=None):
+        missing = [name for name in OAUTH_VARIABLES[platform] if not os.getenv(name)]
+        if missing: return Response({"detail": f"{platform.title()} connection is not configured yet.", "missing_variables": missing}, status=503)
+        state = signing.dumps({"user_id": request.user.id, "platform": platform}, salt="beyondcontent-oauth")
+        return Response({"authorization_url": get_provider(platform).authorization_url(state)})
 
 class ScheduleViewSet(OwnedViewSet):
     serializer_class = ScheduleSerializer
