@@ -1,0 +1,7 @@
+from django.db import migrations, models
+import django.db.models.deletion
+from django.conf import settings
+
+class Migration(migrations.Migration):
+    dependencies = [("content", "0003_notification")]
+    operations = [migrations.CreateModel(name="AnalyticsSnapshot", fields=[("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")), ("platform", models.CharField(max_length=20)), ("external_post_id", models.CharField(max_length=255)), ("published_at", models.DateTimeField(blank=True, null=True)), ("metrics", models.JSONField(default=dict)), ("observed_at", models.DateTimeField(auto_now_add=True)), ("schedule", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="analytics", to="content.schedule"))]), migrations.CreateModel(name="GitHubContentIdea", fields=[("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")), ("repository", models.CharField(max_length=255)), ("activity_type", models.CharField(max_length=40)), ("activity_reference", models.CharField(max_length=255)), ("summary", models.TextField()), ("suggested_topic", models.CharField(blank=True, max_length=255)), ("importance_score", models.DecimalField(decimal_places=2, default=0, max_digits=4)), ("processed", models.BooleanField(default=False)), ("created_at", models.DateTimeField(auto_now_add=True)), ("user", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="github_ideas", to=settings.AUTH_USER_MODEL))])]
