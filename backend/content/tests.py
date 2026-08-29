@@ -1,6 +1,9 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
-from .models import Activity, ContentItem, CreatorProfile
+from django.utils import timezone
+from datetime import timedelta
+from unittest.mock import patch
+from .models import Activity, ContentItem, CreatorProfile, Schedule, SocialAccount
 from ai.service import ContentGenerationService
 
 class ContentTests(APITestCase):
@@ -31,3 +34,13 @@ class ContentTests(APITestCase):
         activity = Activity.objects.create(user=self.user, title="Test", discoveries="A real discovery")
         result = ContentGenerationService(client=None).generate(self.profile, activity)
         self.assertEqual(set(result), {"linkedin", "twitter", "youtube", "tiktok"})
+    @patch("content.views.publish_schedule.apply_async")
+    def test_approved_content_can_be_scheduled_and_enqueues_publication(self, enqueue):
+        activity = Activity.objects.create(user=self.user, title="Test")
+        item = ContentItem.objects.create(user=self.user, activity=activity, platform="linkedin", body={"text":"Approved"}, status="APPROVED")
+        account = SocialAccount.objects.create(user=self.user, platform="linkedin", platform_user_id="person-1", access_token="token")
+        when = timezone.now() + timedelta(hours=1)
+        response = self.client.post("/api/schedules/", {"content":item.id, "platform":"linkedin", "social_account":account.id, "scheduled_for":when.isoformat()}, format="json")
+        self.assertEqual(response.status_code, 201)
+        enqueue.assert_called_once_with(args=[response.json()["id"]], eta=when)
+        self.assertEqual(Schedule.objects.count(), 1)

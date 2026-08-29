@@ -12,6 +12,7 @@ from .serializers import ActivitySerializer, AnalyticsSerializer, ContentSeriali
 from rest_framework.authtoken.models import Token
 from ai.service import ContentGenerationService
 from publishing.registry import get_provider
+from .tasks import publish_schedule
 
 OAUTH_VARIABLES = {
     "linkedin": ("LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "LINKEDIN_REDIRECT_URI"),
@@ -73,16 +74,31 @@ def linkedin_callback(request):
     except signing.BadSignature: return Response({"detail": "The LinkedIn authorization state is invalid or expired."}, status=400)
     if state.get("platform") != "linkedin" or not request.query_params.get("code"): return Response({"detail": "LinkedIn authorization was incomplete."}, status=400)
     try:
-        provider = get_provider("linkedin"); token_data = provider.exchange_code(request.query_params["code"]); info = provider.account_info(token_data["access_token"])
+        provider = get_provider("linkedin"); token_data = provider.exchange_code(request.query_params["code"], request.query_params.get("state")); info = provider.account_info(token_data["access_token"])
     except Exception as exc: return Response({"detail": str(exc)}, status=502)
     account, _ = SocialAccount.objects.update_or_create(user_id=state["user_id"], platform="linkedin", platform_user_id=str(info["id"]), defaults={"platform_username": info.get("username", ""), "is_active": True, "scopes": ["openid", "profile", "email", "w_member_social"]})
     account.set_tokens(token_data["access_token"], token_data.get("refresh_token", "")); account.save(update_fields=["access_token", "refresh_token", "platform_username", "scopes", "is_active", "updated_at"])
     return HttpResponseRedirect(f"{os.getenv('FRONTEND_URL', 'http://localhost:5173')}?connected=linkedin")
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def social_callback(request, platform):
+    try: state = signing.loads(request.query_params.get("state", ""), salt="beyondcontent-oauth", max_age=600)
+    except signing.BadSignature: return Response({"detail": "The authorization state is invalid or expired."}, status=400)
+    if state.get("platform") != platform or not request.query_params.get("code"): return Response({"detail": f"{platform.title()} authorization was incomplete."}, status=400)
+    try:
+        provider = get_provider(platform); token_data = provider.exchange_code(request.query_params["code"], request.query_params.get("state")); info = provider.account_info(token_data["access_token"])
+    except Exception as exc: return Response({"detail": str(exc)}, status=502)
+    account, _ = SocialAccount.objects.update_or_create(user_id=state["user_id"], platform=platform, platform_user_id=str(info["id"]), defaults={"platform_username": info.get("username", ""), "is_active": True, "scopes": token_data.get("scope", "").split() if isinstance(token_data.get("scope"), str) else []})
+    account.set_tokens(token_data["access_token"], token_data.get("refresh_token", "")); account.save(update_fields=["access_token", "refresh_token", "platform_username", "scopes", "is_active", "updated_at"])
+    return HttpResponseRedirect(f"{os.getenv('FRONTEND_URL', 'http://localhost:5173')}?connected={platform}")
+
 class ScheduleViewSet(OwnedViewSet):
     serializer_class = ScheduleSerializer
     def get_queryset(self): return Schedule.objects.filter(content__user=self.request.user).select_related("content", "social_account").order_by("scheduled_for")
-    def perform_create(self, serializer): serializer.save()
+    def perform_create(self, serializer):
+        schedule = serializer.save()
+        publish_schedule.apply_async(args=[schedule.id], eta=schedule.scheduled_for)
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         schedule = self.get_object()

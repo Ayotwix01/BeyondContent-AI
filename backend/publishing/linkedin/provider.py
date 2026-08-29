@@ -10,7 +10,7 @@ class LinkedInProvider(BaseProvider):
     def authorization_url(self, state):
         query = urlencode({"response_type": "code", "client_id": os.getenv("LINKEDIN_CLIENT_ID", ""), "redirect_uri": os.getenv("LINKEDIN_REDIRECT_URI", ""), "scope": "openid profile email w_member_social", "state": state})
         return f"https://www.linkedin.com/oauth/v2/authorization?{query}"
-    def exchange_code(self, code):
+    def exchange_code(self, code, state=None):
         try:
             response = requests.post("https://www.linkedin.com/oauth/v2/accessToken", data={"grant_type": "authorization_code", "code": code, "client_id": os.getenv("LINKEDIN_CLIENT_ID", ""), "client_secret": os.getenv("LINKEDIN_CLIENT_SECRET", ""), "redirect_uri": os.getenv("LINKEDIN_REDIRECT_URI", "")}, timeout=20)
         except requests.RequestException as exc: raise ProviderError("LinkedIn could not be reached.") from exc

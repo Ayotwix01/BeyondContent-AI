@@ -11,7 +11,7 @@ class BaseProvider(ABC):
     @abstractmethod
     def authorization_url(self, state): raise NotImplementedError
     @abstractmethod
-    def exchange_code(self, code): raise NotImplementedError
+    def exchange_code(self, code, state=None): raise NotImplementedError
     @abstractmethod
     def account_info(self, access_token): raise NotImplementedError
     @abstractmethod
