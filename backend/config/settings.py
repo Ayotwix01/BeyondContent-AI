@@ -34,6 +34,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173" if ENVIRONMENT == "development" else "")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True" if ENVIRONMENT == "production" else "False").lower() == "true"
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000" if ENVIRONMENT == "production" else "0"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = ENVIRONMENT == "production"
 SECURE_HSTS_PRELOAD = ENVIRONMENT == "production"
