@@ -20,6 +20,13 @@ class ContentTests(APITestCase):
         item = ContentItem.objects.create(user=self.user, activity=activity, platform="twitter", body={"text":"Draft"}, status="GENERATED")
         self.assertEqual(self.client.post(f"/api/content/{item.id}/approve/").status_code, 200)
         self.assertEqual(ContentItem.objects.get(id=item.id).status, "APPROVED")
+        self.assertEqual(self.client.post(f"/api/content/{item.id}/approve/").status_code, 400)
+    def test_content_can_be_edited_before_approval(self):
+        activity = Activity.objects.create(user=self.user, title="Test")
+        item = ContentItem.objects.create(user=self.user, activity=activity, platform="twitter", body={"text":"Draft"}, status="GENERATED")
+        response = self.client.patch(f"/api/content/{item.id}/", {"body":{"text":"Edited draft"}}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["body"]["text"], "Edited draft")
     def test_service_without_key_is_safe(self):
         activity = Activity.objects.create(user=self.user, title="Test", discoveries="A real discovery")
         result = ContentGenerationService(client=None).generate(self.profile, activity)
