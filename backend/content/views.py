@@ -1,11 +1,12 @@
 from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from .models import Activity, AnalyticsSnapshot, ContentItem, CreatorProfile, GitHubContentIdea, Notification, Schedule, SocialAccount
 from .permissions import IsOwner
-from .serializers import ActivitySerializer, AnalyticsSerializer, ContentSerializer, GitHubIdeaSerializer, NotificationSerializer, ProfileSerializer, ScheduleSerializer, SocialAccountSerializer
+from .serializers import ActivitySerializer, AnalyticsSerializer, ContentSerializer, GitHubIdeaSerializer, NotificationSerializer, ProfileSerializer, RegisterSerializer, ScheduleSerializer, SocialAccountSerializer
+from rest_framework.authtoken.models import Token
 from ai.service import ContentGenerationService
 
 class ProfileViewSet(viewsets.ViewSet):
@@ -82,6 +83,12 @@ class AnalyticsViewSet(viewsets.ReadOnlyModelViewSet):
 class GitHubIdeaViewSet(OwnedViewSet):
     serializer_class = GitHubIdeaSerializer
     def get_queryset(self): return GitHubContentIdea.objects.filter(user=self.request.user).order_by("-created_at")
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def register(request):
+    serializer = RegisterSerializer(data=request.data); serializer.is_valid(raise_exception=True); user = serializer.save(); token, _ = Token.objects.get_or_create(user=user)
+    return Response({"token": token.key, "username": user.username}, status=201)
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
